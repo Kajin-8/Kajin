@@ -1,0 +1,45 @@
+
+const VERSION = '20261128-093748';
+const CACHE = 'kajin-' + VERSION;
+const LOCAL = ["./", "./.git/COMMIT_EDITMSG", "./.git/HEAD", "./.git/config", "./.git/description", "./.git/hooks/applypatch-msg.sample", "./.git/hooks/commit-msg.sample", "./.git/hooks/fsmonitor-watchman.sample", "./.git/hooks/post-update.sample", "./.git/hooks/pre-applypatch.sample", "./.git/hooks/pre-commit.sample", "./.git/hooks/pre-merge-commit.sample", "./.git/hooks/pre-push.sample", "./.git/hooks/pre-rebase.sample", "./.git/hooks/pre-receive.sample", "./.git/hooks/prepare-commit-msg.sample", "./.git/hooks/push-to-checkout.sample", "./.git/hooks/sendemail-validate.sample", "./.git/hooks/update.sample", "./.git/index", "./.git/info/exclude", "./.git/logs/HEAD", "./.git/logs/refs/heads/main", "./.git/objects/12/f2f7210b4f5baeba18e3d7769865f69045ae01", "./.git/objects/3d/7e716341e09a170c4964394107ce20d5a3b62b", "./.git/objects/44/dfe919e4f8ac8ad252803bde87fa4c33aabf3c", "./.git/objects/95/44ee3c3b9fdf42478c8e3b30d5bc93f9ce7002", "./.git/objects/a1/5722ac1b52768b8f3f8ca0e69ca370933f67de", "./.git/objects/a2/1e0283a13277d554714f255debb2a46a15ae8f", "./.git/objects/e6/9de29bb2d1d6434b8b29ae775ad8c2e48c5391", "./.git/refs/heads/main", "./ashes_web.apk", "./ashes_web.tar.gz", "./favicon.png", "./icone-192.png", "./icone-512.png", "./index.html", "./manifest.webmanifest"];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(LOCAL.map((u) => c.add(new Request(u, {cache: 'reload'})).catch(() => {})))));
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('kajin-') && k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+async function stocker(req, rep) {
+  if (rep && (rep.ok || rep.type === 'opaque')) { const c = await caches.open(CACHE); await c.put(req, rep.clone()); }
+  return rep;
+}
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const meme_origine = new URL(req.url).origin === self.location.origin;
+  if (meme_origine) {
+    // fichiers du jeu : réseau d'abord (les mises à jour arrivent), sinon la copie gardée
+    e.respondWith(fetch(req).then((r) => stocker(req, r)).catch(() => caches.match(req, {ignoreSearch: true}).then((r) => r || caches.match('./index.html'))));
+  } else {
+    // moteur pygbag (CDN) : copie gardée d'abord, sinon réseau
+    e.respondWith(caches.match(req).then((r) => r || fetch(req).then((rep) => stocker(req, rep))));
+  }
+});
+
+// la page envoie la liste de tout ce qu'elle a chargé (moteur Python compris) pour le garder hors ligne
+self.addEventListener('message', (e) => {
+  if (!e.data || e.data.type !== 'garder') return;
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(e.data.urls.map(async (u) => {
+    try {
+      if (await c.match(u)) return;
+      let r;
+      try { r = await fetch(u); } catch (err) { r = await fetch(new Request(u, {mode: 'no-cors'})); }
+      if (r && (r.ok || r.type === 'opaque')) await c.put(u, r);
+    } catch (err) {}
+  }))));
+});

@@ -286,6 +286,13 @@ function show_infobox() {
 
     <script src="https://pygame-web.github.io/cdn/0.9.3//browserfs.min.js"></script>
 
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0c0a12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-fullscreen">
+<meta name="apple-mobile-web-app-title" content="Kajin">
+<link rel="apple-touch-icon" href="icone-192.png">
 </head>
 
 <body>
@@ -434,5 +441,20 @@ frameborder="1"
 
     </script>
 
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
+      function envoyer() {
+        var urls = performance.getEntriesByType('resource').map(function (r) { return r.name; })
+          .filter(function (u) { return u.indexOf('http') === 0; });
+        urls.push(location.href.split('#')[0].split('?')[0]);
+        if (reg.active) reg.active.postMessage({type: 'garder', urls: urls});
+      }
+      [4000, 15000, 40000, 90000].forEach(function (t) { setTimeout(envoyer, t); });
+    }).catch(function () {});
+  });
+}
+</script>
 </body>
 </html>
